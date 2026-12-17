@@ -44,7 +44,7 @@ Client 插件可以调用 `ctx.sidebarRight.openTab('browser', { params: { url }
 
 命令 `browser.new` 在焦点停靠分栏打开独立浏览器页，替换开始页并保留已有内容页。从聊天区或浮动内容页触发时，使用活动停靠分栏。桌面默认键在 macOS 上为 Cmd+T，在 Windows 上为 Ctrl+T；Windows 和 macOS Web 使用[快捷键服务的平台默认值](../shortcuts/README.zh.md)；Linux Web 默认不绑定此命令。开始页按钮使用蓝色地球图标，并在按钮内显示有效快捷键，不额外弹出重复提示。
 
-工具栏提供后退、前进、刷新、前往、在系统浏览器中打开以及桌面端元素选择器。选择 **Point at an element** 会在页面的 `<webview>` 中启用覆盖层；点击页面元素会向当前 Session 的输入框插入一个可直接发送的 `@elemento-app` 块（selector、tag，以及存在的 `id`/`role`/`aria-label`/`classes`/`text`/`box`/`styles` 行），不会发送它，并且选择器保持启用以便继续选择元素。Escape 或再次点击按钮会停止选择。Web 中跨源 iframe 无法注入脚本，因此该按钮保持禁用。Web 还提供逐 tab sandbox 开关；关闭它是临时选择，并会显示灰字、琥珀色底的警告。Desktop 显示观察到的页面标题。重启后，Browser 展示保存的标题和 URL；只有点击恢复或刷新才打开该地址。
+工具栏提供后退、前进、刷新、前往、在系统浏览器中打开以及桌面端元素选择器。选择 **Point at an element** 会在页面的 `<webview>` 中启用覆盖层；点击页面元素会向当前 Session 的输入框插入一个原子 `@elemento-app` 引用胶囊，不会发送它，并且选择器保持启用以便继续选择元素。该胶囊显示短标签（如 `button #save`），在悬停弹窗中展开其 `@elemento-app` 块（selector、tag，以及存在的 `id`/`role`/`aria-label`/`classes`/`text`/`box`/`styles` 行），并在发送消息时序列化为该块。Escape 或再次点击按钮会停止选择。Web 中跨源 iframe 无法注入脚本，因此该按钮保持禁用。Web 还提供逐 tab sandbox 开关；关闭它是临时选择，并会显示灰字、琥珀色底的警告。Desktop 显示观察到的页面标题。重启后，Browser 展示保存的标题和 URL；只有点击恢复或刷新才打开该地址。
 
 -----
 
@@ -98,7 +98,7 @@ Desktop 主进程批准 guest 租约，并执行挂载、导航和权限策略�
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- 元素选择器在 Web 和其他非 Electron 载体中不可用；页面导航会将其禁用，格式错误或过大的 guest 报告会被忽略。
+- 元素选择器在 Web 和其他非 Electron 载体中不可用；页面导航会将其禁用，格式错误或过大的 guest 报告会被忽略。发送带有 `@elemento-app` 胶囊的草稿需要本插件的 `elemento` 引用编解码器；缺少它时输入框会报告该引用无法提交。
 
 隔离策略有意放弃部分浏览器兼容性：
 

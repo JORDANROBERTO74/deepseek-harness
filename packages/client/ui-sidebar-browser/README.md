@@ -44,7 +44,7 @@ Client plugins can open a tab through `ctx.sidebarRight.openTab('browser', { par
 
 The `browser.new` command opens a separate Browser page in the focused dock pane, replacing a guide and retaining existing content pages. From the conversation or a floating content page, it uses the active dock pane. Desktop defaults to Cmd+T on macOS and Ctrl+T on Windows; Windows and macOS Web use the [shortcut service’s platform defaults](../shortcuts/README.md); Linux Web leaves the command unbound. The guide button uses a blue globe and displays the effective shortcut inline without a duplicate tooltip.
 
-The toolbar provides Back, Forward, Reload, Go, Open in system browser, and the desktop element picker. Selecting **Point at an element** arms an overlay inside the page's `<webview>`; a click on a page element inserts a prompt-ready `@elemento-app` block (selector, tag, and present `id`/`role`/`aria-label`/`classes`/`text`/`box`/`styles` lines) into the current Session's composer without sending it, and the picker stays armed for more elements. Escape or the button stops picking. The picker is unavailable in Web, where a cross-origin iframe cannot be scripted; the button stays disabled there. Web also offers a per-tab sandbox toggle; disabling it is temporary and displays an amber warning with neutral text. Desktop shows the observed page title. After a restart, Browser shows the saved title and URL; Restore or Reload opens that address only when requested.
+The toolbar provides Back, Forward, Reload, Go, Open in system browser, and the desktop element picker. Selecting **Point at an element** arms an overlay inside the page's `<webview>`; a click on a page element inserts an atomic `@elemento-app` reference chip into the current Session's composer without sending it and the picker stays armed for more elements. The chip shows a short label (such as `button #save`), expands its `@elemento-app` block (selector, tag, and present `id`/`role`/`aria-label`/`classes`/`text`/`box`/`styles` lines) in a hover popover, and serializes that block when the message is sent. Escape or the button stops picking. The picker is unavailable in Web, where a cross-origin iframe cannot be scripted; the button stays disabled there. Web also offers a per-tab sandbox toggle; disabling it is temporary and displays an amber warning with neutral text. Desktop shows the observed page title. After a restart, Browser shows the saved title and URL; Restore or Reload opens that address only when requested.
 
 -----
 
@@ -98,7 +98,7 @@ None; browsing does not enter a model request.
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- The element picker is unavailable in Web and other non-Electron carriers; a page navigation disarms it, and malformed or oversized guest reports are ignored.
+- The element picker is unavailable in Web and other non-Electron carriers; a page navigation disarms it, and malformed or oversized guest reports are ignored. Sending a draft with `@elemento-app` chips requires this plugin's `elemento` reference codec; without it the composer reports the reference as unsubmittable.
 
 The isolation policy deliberately gives up some browser compatibility:
 
