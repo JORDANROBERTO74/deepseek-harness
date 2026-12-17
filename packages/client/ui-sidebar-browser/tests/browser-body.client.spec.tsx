@@ -38,17 +38,58 @@ const absentState = {
 }
 
 function mountBrowser(navigation?: { readonly url?: string },
-  options: { initial?: BrowserTabState; createPage?: BrowserPageFactory; refreshShortcut?: ReturnType<BrowserBodyProps['useTabInfo']>['tab']['refreshShortcut'] } = {}) {
+  options: { initial?: BrowserTabState; createPage?: BrowserPageFactory; refreshShortcut?: ReturnType<BrowserBodyProps['useTabInfo']>['tab']['refreshShortcut']; pickerAvailable?: boolean } = {}) {
   const store = createBrowserStore().create(`browser-body-test-${String(++mountSequence)}`)
   if (options.initial !== undefined) store.actions.replace(TAB, options.initial)
   const lifetime = new AbortController()
   lifetimes.add(lifetime)
-  const injected = createBrowserControllers(store.actions, options.createPage ?? createIframePage, () => true)
-  controllers.push(injected)
+  const baseInjected = createBrowserControllers(store.actions, options.createPage ?? createIframePage, () => true)
+  const armPicker = vi.fn<BrowserInjected['armPicker']>(options.pickerAvailable === true
+    ? (() => 'armed' as const)
+    : () => 'unavailable' as const)
+  const disarmPicker = vi.fn<BrowserInjected['disarmPicker']>()
+  const injected: BrowserInjected = { ...baseInjected, armPicker, disarmPicker }
+  if (options.pickerAvailable === true) {
+    const mutable = injected as { keyedHooks: BrowserInjected['keyedHooks'] }
+    const original = mutable.keyedHooks.browserState
+    mutable.keyedHooks = {
+      browserState: (key) => {
+        const obs = original(key)
+        if (obs === undefined) return undefined
+        let cachedSource: BrowserControllerState | undefined
+        let cachedResult: BrowserControllerState | undefined
+        return {
+          subscribe: listener => obs.subscribe(listener),
+          getSnapshot: () => {
+            const source = obs.getSnapshot()
+            if (source !== cachedSource) {
+              cachedSource = source
+              cachedResult = { ...source, pickerAvailable: true }
+            }
+            return cachedResult ?? source
+          },
+        }
+      },
+    }
+  }
+  controllers.push(baseInjected)
   const { keyedHooks, ...commands } = injected
+  const inputActions = {
+    captureInsertion: vi.fn(() => ({ draftRev: 0, anchor: 0, focus: 0 })),
+    insertText: vi.fn(() => true),
+    setDraft: vi.fn(),
+    insertQuote: vi.fn(() => true),
+    persistDraft: vi.fn(),
+    addAttachments: vi.fn(() => true),
+    removeAttachment: vi.fn(() => true),
+    pruneAttachments: vi.fn(),
+    submit: vi.fn(),
+  }
+  const mocks = { armPicker, disarmPicker }
   const tabActions = { bindCommands: vi.fn<ReturnType<BrowserBodyProps['useTabInfo']>['tab']['actions']['bindCommands']>(() => vi.fn()), openResource: vi.fn(), openTab: vi.fn(), close: vi.fn() }
-  const props: Pick<BrowserBodyProps, 'sessionId' | 'useTabInfo' | 'useStore' | 'actions' | 't' | 'useBrowserState'>
+  const props: Pick<BrowserBodyProps, 'sessionId' | 'useTabInfo' | 'useStore' | 'actions' | 't' | 'useBrowserState' | 'inputActions'>
     & Omit<BrowserInjected, 'keyedHooks'> = {
+      inputActions: inputActions as unknown as BrowserBodyProps['inputActions'],
       sessionId: SESSION,
       useTabInfo: () => ({
         sidebar: { expanded: true, fullscreen: false }, panel: { id: 'pane' as PaneId, isFloating: false },
@@ -73,7 +114,7 @@ function mountBrowser(navigation?: { readonly url?: string },
     }
   const renderBody = () => render(<BrowserBody {...props as BrowserBodyProps} />)
   return {
-    view: renderBody(), remount: renderBody, store, lifetime, injected, tabActions,
+    view: renderBody(), remount: renderBody, store, lifetime, injected, tabActions, inputActions, mocks,
   }
 }
 
@@ -93,6 +134,36 @@ describe('BrowserBody', () => {
       modified: true, conflicts: [], issue: null } })
     expect(mounted.view.getByRole('button', { name: zh.reload }).getAttribute('aria-keyshortcuts')).toBe('Control+R')
   })
+  it('inserts a serialized element block from an armed picker and stops on toggle', async () => {
+    const mounted = mountBrowser(undefined, { pickerAvailable: true })
+    const button = mounted.view.getByRole('button', { name: zh['picker.arm'] })
+    expect(button).toHaveProperty('disabled', false)
+    fireEvent.click(button)
+    expect(mounted.mocks.armPicker).toHaveBeenCalledTimes(1)
+    const handlers = mounted.mocks.armPicker.mock.calls[0]![1]
+    handlers.onReport({ selector: '#save', tag: 'button', text: 'Save' })
+    expect(mounted.inputActions.insertText).toHaveBeenCalledWith(
+      expect.stringContaining('@elemento-app\nselector: #save\ntag: button\ntext: Save'), expect.anything())
+    expect(mounted.view.getByRole('button', { name: zh['picker.disarm'] }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(mounted.view.getByRole('button', { name: zh['picker.disarm'] }))
+    expect(mounted.mocks.disarmPicker).toHaveBeenCalledWith(TAB)
+    expect(mounted.view.getByRole('button', { name: zh['picker.arm'] }).getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('reports an unavailable picker through a local status notice', () => {
+    const mounted = mountBrowser(undefined, { pickerAvailable: true })
+    mounted.mocks.armPicker.mockReturnValueOnce('unavailable')
+    fireEvent.click(mounted.view.getByRole('button', { name: zh['picker.arm'] }))
+    expect(mounted.view.getByRole('status').textContent).toBe(zh['picker.unavailable'])
+    expect(mounted.view.getByRole('button', { name: zh['picker.arm'] }).getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('disables the picker in a carrier without scriptable pages', () => {
+    const mounted = mountBrowser()
+    const button = mounted.view.getByRole('button', { name: zh['picker.desktopOnly'] })
+    expect(button).toHaveProperty('disabled', true)
+  })
+
   it('shows the saved title and URL without loading until Restore is clicked', async () => {
     const target = { kind: 'https' as const, url: 'https://saved.example/page', title: 'Saved title' }
     const mounted = mountBrowser(undefined, { initial: browserAddressCheckpoint(target, 1) })

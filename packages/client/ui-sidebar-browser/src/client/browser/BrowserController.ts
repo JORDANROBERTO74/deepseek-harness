@@ -5,6 +5,7 @@ import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { BrowserFrameState } from './BrowserFrame.ts'
 import type { BrowserPage, BrowserPageFactory } from './BrowserPage.ts'
 import { currentBrowserTarget, type BrowserTabState } from './BrowserPersistence.ts'
+import type { PickerArmResult, PickerHandlers } from '../picker/PickerController.ts'
 import type { BrowserStore } from './store.ts'
 import { parseBrowserAddress, type BrowserAddressFailure, type BrowserTarget } from './url.ts'
 
@@ -15,6 +16,8 @@ export interface BrowserControllerState {
   readonly restoreTarget: BrowserTarget | undefined
   readonly addressFailure: BrowserAddressFailure | undefined
   readonly addressRevision: number
+  /** Whether the carrier exposes an element picker (Electron webview). */
+  readonly pickerAvailable: boolean
 }
 
 /** Construction inputs for one tab occurrence. */
@@ -59,7 +62,8 @@ export class BrowserController implements HostObservable<BrowserControllerState>
       },
     })
     this.store = createSnapshotStore({ frame: this.page.frame.getSnapshot(),
-      restoreTarget: currentBrowserTarget(this.checkpoint), addressFailure: undefined, addressRevision: 0 })
+      restoreTarget: currentBrowserTarget(this.checkpoint), addressFailure: undefined, addressRevision: 0,
+      pickerAvailable: this.page.frame.picker !== undefined })
     this.unsubscribe = this.page.frame.subscribe(() => {
       if (this.disposed) return
       const current = this.store.getSnapshot()
@@ -67,7 +71,7 @@ export class BrowserController implements HostObservable<BrowserControllerState>
       const changed = frame.target?.url !== current.frame.target?.url
       this.store.set({ frame, restoreTarget: frame.target === undefined ? currentBrowserTarget(this.checkpoint) : undefined,
         addressFailure: changed ? undefined : current.addressFailure,
-        addressRevision: current.addressRevision + Number(changed) })
+        addressRevision: current.addressRevision + Number(changed), pickerAvailable: current.pickerAvailable })
     })
     options.signal.addEventListener('abort', this.abort, { once: true })
   }
@@ -131,6 +135,23 @@ export class BrowserController implements HostObservable<BrowserControllerState>
   setSandbox(enabled: boolean): void {
     const sandbox = this.page.frame.sandbox
     if (sandbox !== undefined) this.command(() => { sandbox.setEnabled(enabled) })
+  }
+
+  /**
+   * Arm the in-page element picker for this tab's page.
+   * @param handlers - report and disarm callbacks supplied by the mounted body.
+   * @returns `armed` when the carrier accepted it, otherwise `unavailable`.
+   */
+  armPicker(handlers: PickerHandlers): PickerArmResult {
+    if (this.disposed) return 'unavailable'
+    const picker = this.page.frame.picker
+    if (picker === undefined) return 'unavailable'
+    return picker.arm(handlers)
+  }
+
+  /** Disarm the in-page element picker for this tab. */
+  disarmPicker(): void {
+    this.page.frame.picker?.disarm()
   }
 
   /**
@@ -202,6 +223,14 @@ export interface BrowserInjected {
   reload(tabId: TabId): void
   /** @param tabId - owning tab. @param enabled - provider's optional sandbox control. */
   setSandbox(tabId: TabId, enabled: boolean): void
+  /**
+   * @param tabId - owning tab.
+   * @param handlers - report and disarm callbacks.
+   * @returns whether the tab's carrier armed the picker.
+   */
+  armPicker(tabId: TabId, handlers: PickerHandlers): PickerArmResult
+  /** @param tabId - owning tab. */
+  disarmPicker(tabId: TabId): void
 }
 
 /**
@@ -234,6 +263,7 @@ export function createBrowserControllers(actions: BoundActions<BrowserStore>, cr
         const created = new BrowserController({ ...request, actions: currentActions, createPage })
         const forget = (): void => {
           controllers.delete(tabId)
+          created.disarmPicker()
           // Plugin unload also aborts occurrences; only layout removal deletes saved navigation.
           if (!isTabOpen(tabId)) currentActions.forget(tabId)
         }
@@ -263,5 +293,7 @@ export function createBrowserControllers(actions: BoundActions<BrowserStore>, cr
     goForward: (id) => { controller(id)?.goForward() },
     reload: (id) => { controller(id)?.reload() },
     setSandbox: (id, enabled) => { controller(id)?.setSandbox(enabled) },
+    armPicker: (id, handlers) => controller(id)?.armPicker(handlers) ?? 'unavailable',
+    disarmPicker: (id) => { controller(id)?.disarmPicker() },
   }
 }

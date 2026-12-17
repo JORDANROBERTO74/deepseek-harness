@@ -1,7 +1,9 @@
 /** Electron navigation and guest lifetime, independent from DOM placement. */
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { DesktopBrowserBridge, DesktopBrowserLeaseId } from '../../types.ts'
-import type { ElectronWebviewPresentation, WebviewElement } from './ElectronWebviewPresentation.ts'
+import type { ElectronWebviewPresentation, WebviewConsoleMessageEvent, WebviewElement } from './ElectronWebviewPresentation.ts'
+import { buildInjection, buildTeardown, isCancelMessage, parseReport } from '../picker/picker-guest.ts'
+import type { PickerArmResult, PickerFrameControl, PickerHandlers } from '../picker/PickerController.ts'
 import { emptyBrowserFrame, type BrowserFrame, type BrowserFrameState, type BrowserLoadError } from '../browser/BrowserFrame.ts'
 import type { BrowserPageOptions } from '../browser/BrowserPage.ts'
 import { browserAddressCheckpoint, currentBrowserTarget } from '../browser/BrowserPersistence.ts'
@@ -30,6 +32,12 @@ export class ElectronWebViewImpl implements BrowserFrame {
   private disposal: Promise<void> | undefined
   private attachment: AbortController | undefined
   private readonly releases = new Set<Promise<void>>()
+  private pickerHandlers: PickerHandlers | undefined
+  private pickerArmed = false
+  private readonly pickerControl: PickerFrameControl = {
+    arm: handlers => this.armPicker(handlers),
+    disarm: () => { this.disarmPicker('guest-lost') },
+  }
 
   /**
    * @param options - saved address, persistence and source-tab opening callback.
@@ -43,6 +51,9 @@ export class ElectronWebViewImpl implements BrowserFrame {
     this.checkpoint = currentBrowserTarget(options.initial)
     this.store = createSnapshotStore(emptyBrowserFrame())
   }
+
+  /** Picker operations for the mounted guest; present on the Electron carrier. */
+  get picker(): PickerFrameControl { return this.pickerControl }
 
   /** @returns immutable carrier-neutral navigation state. */
   getSnapshot = (): BrowserFrameState => this.store.getSnapshot()
@@ -119,6 +130,45 @@ export class ElectronWebViewImpl implements BrowserFrame {
     return this.disposal
   }
 
+  private armPicker(handlers: PickerHandlers): PickerArmResult {
+    const element = this.element
+    if (element === undefined || !this.ready || typeof element.executeJavaScript !== 'function' || this.lifetime.signal.aborted) {
+      return 'unavailable'
+    }
+    this.pickerHandlers = handlers
+    this.pickerArmed = true
+    void element.executeJavaScript(buildInjection()).catch((error: unknown) => {
+      if (this.element !== element) return
+      console.warn('Browser picker injection failed', error)
+      this.disarmPicker('guest-lost')
+    })
+    return 'armed'
+  }
+
+  private disarmPicker(reason: 'escape' | 'navigation' | 'guest-lost'): void {
+    const element = this.element
+    const handlers = this.pickerHandlers
+    const wasArmed = this.pickerArmed
+    this.pickerArmed = false
+    if (element !== undefined && typeof element.executeJavaScript === 'function' && !this.lifetime.signal.aborted) {
+      void element.executeJavaScript(buildTeardown()).catch((error: unknown) => {
+        console.warn('Browser picker teardown failed', error)
+      })
+    }
+    if (wasArmed) handlers?.onDisarmed(reason)
+  }
+
+  private onPickerConsole(event: WebviewConsoleMessageEvent): void {
+    if (!this.pickerArmed) return
+    const message = event.message ?? ''
+    if (isCancelMessage(message)) {
+      this.disarmPicker('escape')
+      return
+    }
+    const report = parseReport(message)
+    if (report !== undefined) this.pickerHandlers?.onReport(report)
+  }
+
   private navigate(command: 'goBack' | 'goForward' | 'reload'): void {
     if (this.lifetime.signal.aborted || !this.ready || this.element === undefined) return
     this.revision++
@@ -161,9 +211,16 @@ export class ElectronWebViewImpl implements BrowserFrame {
       this.observe(this.store.getSnapshot().address !== 'requested')
       this.loadPending()
     }, { signal })
-    element.addEventListener('did-navigate', () => { this.observe(true) }, { signal })
+    element.addEventListener('console-message', (event) => { this.onPickerConsole(event) }, { signal })
+    element.addEventListener('did-navigate', () => {
+      this.disarmPicker('navigation')
+      this.observe(true)
+    }, { signal })
     element.addEventListener('did-navigate-in-page', (event) => {
-      if ((event as NavigationEvent).isMainFrame) this.observe(true)
+      if ((event as NavigationEvent).isMainFrame) {
+        this.disarmPicker('navigation')
+        this.observe(true)
+      }
     }, { signal })
     element.addEventListener('did-start-navigation', (event) => {
       if ((event as NavigationEvent).isMainFrame) {
@@ -250,6 +307,8 @@ export class ElectronWebViewImpl implements BrowserFrame {
   }
 
   private dropGuest(): Promise<void> {
+    this.pickerArmed = false
+    this.pickerHandlers = undefined
     this.guestLifetime?.abort()
     this.guestLifetime = undefined
     this.presentation.clear()

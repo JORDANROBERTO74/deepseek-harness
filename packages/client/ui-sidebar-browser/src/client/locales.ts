@@ -26,6 +26,11 @@ export const zh = {
   'load.failed': '页面加载失败；请刷新重试或在系统浏览器中打开。',
   'load.failed.detail': '页面加载失败 ({code}): {description}',
   'address.unknown': '页面已跳转；当前载体无法读取新的 URL。',
+  'picker.arm': '指向一个元素',
+  'picker.disarm': '取消元素选择',
+  'picker.desktopOnly': '仅适用于桌面应用浏览器',
+  'picker.unavailable': '请先在浏览器中打开一个页面',
+  'picker.insertFailed': '无法将元素插入输入框',
 } satisfies Record<string, string>
 
 /** Browser dictionary key union. */
@@ -59,6 +64,11 @@ export const en = {
   'load.failed': 'The page could not load; reload or open it in the system browser.',
   'load.failed.detail': 'Page load failed ({code}): {description}',
   'address.unknown': 'The page navigated; this carrier cannot read its new URL.',
+  'picker.arm': 'Point at an element',
+  'picker.disarm': 'Stop picking elements',
+  'picker.desktopOnly': 'Available in the desktop browser only',
+  'picker.unavailable': 'Open a page in the Browser first',
+  'picker.insertFailed': 'The element could not be inserted into the composer',
 } satisfies Record<SidebarBrowserKey, string>
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
@@ -96,6 +106,11 @@ export const ja = {
   'load.failed': 'ページを読み込めませんでした。再読み込みするか、システムブラウザで開いてください。',
   'load.failed.detail': 'ページの読み込みに失敗しました（{code}）: {description}',
   'address.unknown': 'ページが遷移しました。このキャリアは新しいURLを読み取れません。',
+  'picker.arm': '要素を指定',
+  'picker.disarm': '要素の選択を停止',
+  'picker.desktopOnly': 'デスクトップ版ブラウザでのみ利用できます',
+  'picker.unavailable': '先にブラウザでページを開いてください',
+  'picker.insertFailed': '要素を入力欄に挿入できませんでした',
 } satisfies Record<keyof typeof en, string>
 
 /** Spanish dictionary, checked against the English keys. */
@@ -126,6 +141,11 @@ export const es = {
   'load.failed': 'La página no se pudo cargar; recargarlo o abrirlo en el navegador del sistema.',
   'load.failed.detail': 'Error al cargar la página ({code}): {description}',
   'address.unknown': 'La página navegó; este operador no puede leer su nueva URL.',
+  'picker.arm': 'Señalar un elemento',
+  'picker.disarm': 'Cancelar selección',
+  'picker.desktopOnly': 'Disponible solo en la aplicación de escritorio',
+  'picker.unavailable': 'Abre primero una página en el Browser',
+  'picker.insertFailed': 'No se pudo insertar el elemento en el compositor',
 } satisfies Record<keyof typeof en, string>
 
 /** French dictionary, checked against the English keys. */
@@ -156,6 +176,11 @@ export const fr = {
   'load.failed': "La page n'a pas pu se charger ; rechargez-le ou ouvrez-le dans le navigateur système.",
   'load.failed.detail': 'Échec du chargement de la page ({code}) : {description}',
   'address.unknown': 'La page parcourue ; cet opérateur ne peut pas lire sa nouvelle URL.',
+  'picker.arm': 'Pointer un élément',
+  'picker.disarm': 'Arrêter la sélection',
+  'picker.desktopOnly': 'Disponible uniquement dans l’application de bureau',
+  'picker.unavailable': 'Ouvrez d’abord une page dans le navigateur',
+  'picker.insertFailed': 'Impossible d’insérer l’élément dans le compositeur',
 } satisfies Record<keyof typeof en, string>
 
 /** German dictionary, checked against the English keys. */
@@ -186,6 +211,11 @@ export const de = {
   'load.failed': 'Die Seite konnte nicht geladen werden; neu laden oder im Systembrowser öffnen.',
   'load.failed.detail': 'Laden der Seite fehlgeschlagen ({code}): {description}',
   'address.unknown': 'Die Seite wurde navigiert; Dieser Netzbetreiber kann seine neue URL nicht lesen.',
+  'picker.arm': 'Auf ein Element zeigen',
+  'picker.disarm': 'Elementauswahl beenden',
+  'picker.desktopOnly': 'Nur in der Desktop-Anwendung verfügbar',
+  'picker.unavailable': 'Öffnen Sie zuerst eine Seite im Browser',
+  'picker.insertFailed': 'Das Element konnte nicht in das Eingabefeld eingefügt werden',
 } satisfies Record<keyof typeof en, string>
 
 /** Russian dictionary, checked against the English keys. */
@@ -216,6 +246,11 @@ export const ru = {
   'load.failed': 'Страница не может загрузиться; перезагрузите или откройте его в системном браузере.',
   'load.failed.detail': 'Ошибка загрузки страницы ({code}): {description}',
   'address.unknown': 'Страница перемещалась; этот оператор связи не может прочитать свой новый URL-адрес.',
+  'picker.arm': 'Указать на элемент',
+  'picker.disarm': 'Остановить выбор элемента',
+  'picker.desktopOnly': 'Доступно только в настольном приложении',
+  'picker.unavailable': 'Сначала откройте страницу в браузере',
+  'picker.insertFailed': 'Не удалось вставить элемент в поле ввода',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */
@@ -246,4 +281,9 @@ export const pt = {
   'load.failed': 'A página não pôde carregar; recarregue ou abra-o no navegador do sistema.',
   'load.failed.detail': 'Falha no carregamento da página ({code}): {description}',
   'address.unknown': 'A página navegada; esta operadora não consegue ler seu novo URL.',
+  'picker.arm': 'Apontar um elemento',
+  'picker.disarm': 'Parar de selecionar elementos',
+  'picker.desktopOnly': 'Disponível apenas no aplicativo de desktop',
+  'picker.unavailable': 'Abra primeiro uma página no navegador',
+  'picker.insertFailed': 'Não foi possível inserir o elemento no compositor',
 } satisfies Record<keyof typeof en, string>

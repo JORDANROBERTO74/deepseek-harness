@@ -37,10 +37,14 @@ export function electronFixture(initial?: BrowserTabState) {
       canGoBack: () => state.back, canGoForward: () => state.forward, isLoading: () => state.loading,
       clearHistory: vi.fn<WebviewElement['clearHistory']>(), reload: vi.fn<WebviewElement['reload']>(),
       goBack: vi.fn<WebviewElement['goBack']>(), goForward: vi.fn<WebviewElement['goForward']>(),
+      executeJavaScript: vi.fn(async (_code: string) => undefined),
+    }
+    const emitConsole = (message: string): void => {
+      element.dispatchEvent(Object.assign(new Event('console-message'), { message }))
     }
     Object.assign(element, methods)
     const emit = (type: string, fields: object = {}): void => { element.dispatchEvent(Object.assign(new Event(type), fields)) }
-    return { element, state, emit, ...methods }
+    return { element, state, emit, emitConsole, ...methods }
   }
   const createElement = vi.spyOn(presentation, 'createElement').mockImplementation((approved) => {
     const guest = prepareGuest(approved)

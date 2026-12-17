@@ -5,6 +5,7 @@ import {
   Button,
   IconChevronLeftOutlineRegular,
   IconChevronRightOutlineRegular,
+  IconCursorOutlineRegular,
   IconLinkOutlineRegular,
   IconRefreshOutlineRegular, Tooltip,
   IconRightUpOutlineRegular,
@@ -12,10 +13,13 @@ import {
   ICON_REGULAR_STROKE,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots/client'
+// Type-only: the Conversation slot declaration contributes `inputActions` to session-scope props.
+import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { BrowserInjected } from '../browser/BrowserController.ts'
 import { emptyBrowserFrame } from '../browser/BrowserFrame.ts'
 import { currentBrowserTarget } from '../browser/BrowserPersistence.ts'
 import type { BrowserStore } from '../browser/store.ts'
+import { serializeForPrompt } from '../picker/picker.ts'
 import css from './Browser.module.css'
 
 const EMPTY_FRAME = emptyBrowserFrame()
@@ -45,7 +49,10 @@ function useBrowserDraft(url: string | undefined, revision: number): readonly [s
 
 /** Render provider-neutral navigation state and optional controls. */
 export function BrowserBody(props: BrowserBodyProps): ReactNode {
-  const { mount, loadUrl, restore, goBack, goForward, reload, setSandbox, useBrowserState, useStore, useTabInfo, t } = props
+  const {
+    mount, loadUrl, restore, goBack, goForward, reload, setSandbox, armPicker, disarmPicker,
+    useBrowserState, useStore, useTabInfo, inputActions, t,
+  } = props
   const { tab } = useTabInfo()
   useEffect(() => tab.actions.bindCommands({ refresh: () => { reload(tab.id) } }), [tab.actions, tab.id, reload])
   const saved = useStore(state => state.byTab[tab.id])
@@ -58,6 +65,11 @@ export function BrowserBody(props: BrowserBodyProps): ReactNode {
   const restoreTarget = state === undefined ? currentBrowserTarget(initial.current) : state.restoreTarget
   const target = frame.target ?? restoreTarget
   const [draft, setDraft] = useBrowserDraft(target?.url ?? initialUrl.current, state?.addressRevision ?? 0)
+  const [pickArmed, setPickArmed] = useState(false)
+  const [pickerNotice, setPickerNotice] = useState<string | undefined>()
+  const pickerAvailable = state?.pickerAvailable ?? false
+  const armedRef = useRef(false)
+  armedRef.current = pickArmed
 
   useLayoutEffect(() => {
     const hide = mount({
@@ -68,6 +80,34 @@ export function BrowserBody(props: BrowserBodyProps): ReactNode {
     setMountEpoch(value => value + 1)
     return hide
   }, [mount, tab.id, tab.signal, tab.actions, viewportId, props.actions])
+
+  useEffect(() => () => { disarmPicker(tab.id) }, [disarmPicker, tab.id])
+
+  const insertPickerBlock = useCallback((report: Parameters<typeof serializeForPrompt>[0]): void => {
+    const text = `${serializeForPrompt(report)}\n\n`
+    const span = inputActions.captureInsertion()
+    if (!inputActions.insertText(text, span)) {
+      setPickerNotice(t('picker.insertFailed'))
+    }
+  }, [inputActions, t])
+
+  const togglePicker = useCallback((): void => {
+    setPickerNotice(undefined)
+    if (armedRef.current) {
+      disarmPicker(tab.id)
+      setPickArmed(false)
+      return
+    }
+    const result = armPicker(tab.id, {
+      onReport: (report) => { insertPickerBlock(report) },
+      onDisarmed: () => { setPickArmed(false) },
+    })
+    if (result === 'unavailable') {
+      setPickerNotice(t('picker.unavailable'))
+      return
+    }
+    setPickArmed(true)
+  }, [armPicker, disarmPicker, insertPickerBlock, t, tab.id])
 
   const unknown = frame.address === 'unknown'
   const externalUrl = unknown ? undefined : target?.url
@@ -98,6 +138,17 @@ export function BrowserBody(props: BrowserBodyProps): ReactNode {
           {unknown && <span className={css.addressChanged}>{t('address.changed')}</span>}
           <button type="submit" className={[css.tool, css.addressGo].join(' ')} aria-label={t('go')} title={t('go')}><IconLinkOutlineRegular /></button>
         </div>
+        <Tooltip label={pickerAvailable ? t(pickArmed ? 'picker.disarm' : 'picker.arm') : t('picker.desktopOnly')} side="bottom" delayMs={500}>
+          <button
+            type="button"
+            className={[css.tool, pickArmed ? css.pickerArmed : ''].join(' ')}
+            aria-label={pickerAvailable ? t(pickArmed ? 'picker.disarm' : 'picker.arm') : t('picker.desktopOnly')}
+            title={pickerAvailable ? undefined : t('picker.desktopOnly')}
+            aria-pressed={pickArmed}
+            disabled={!pickerAvailable}
+            onClick={togglePicker}
+          ><IconCursorOutlineRegular /></button>
+        </Tooltip>
         <button type="button" className={css.tool} aria-label={t('external')} title={t('external')} disabled={externalUrl === undefined}
           onClick={externalUrl === undefined ? undefined : () => { window.open(externalUrl, '_blank', 'noopener,noreferrer') }}
         ><IconRightUpOutlineRegular size={14} /></button>
@@ -111,6 +162,7 @@ export function BrowserBody(props: BrowserBodyProps): ReactNode {
         ><SandboxPolicyIcon sandboxed={sandboxed} /></button>}
       </form>
       {sandboxed === false && <div className={css.sandboxWarning} role="status">{t('sandbox.warning')}</div>}
+      {pickerNotice !== undefined && <div className={css.sandboxWarning} role="status">{pickerNotice}</div>}
       {error !== undefined && <div className={css.failure} role="status">{error.code !== undefined && error.description !== undefined
         ? t('load.failed.detail', { code: String(error.code), description: error.description })
         : t('load.failed')}</div>}

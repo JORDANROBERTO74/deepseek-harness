@@ -3,6 +3,11 @@ import type { DesktopBrowserReservation } from '../../types.ts'
 import type { BrowserPresentation } from '../view/BrowserPresentation.ts'
 import css from '../view/Browser.module.css'
 
+/** Console-message event dispatched by an Electron webview. */
+export interface WebviewConsoleMessageEvent extends Event {
+  readonly message?: string
+}
+
 /** The Electron tag API used by its navigation provider. */
 export interface WebviewElement extends HTMLElement {
   loadURL(url: string): Promise<void>
@@ -15,6 +20,7 @@ export interface WebviewElement extends HTMLElement {
   goForward(): void
   reload(): void
   isLoading(): boolean
+  executeJavaScript(code: string): Promise<unknown>
 }
 
 /** Physical attachment notifications; hiding a retained Sidebar body emits neither. */
