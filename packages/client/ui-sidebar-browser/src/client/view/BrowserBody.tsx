@@ -13,13 +13,12 @@ import {
   ICON_REGULAR_STROKE,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots/client'
-// Type-only: the Conversation slot declaration contributes `inputActions` to session-scope props.
-import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { BrowserInjected } from '../browser/BrowserController.ts'
 import { emptyBrowserFrame } from '../browser/BrowserFrame.ts'
 import { currentBrowserTarget } from '../browser/BrowserPersistence.ts'
 import type { BrowserStore } from '../browser/store.ts'
-import { serializeForPrompt } from '../picker/picker.ts'
+import { elementReference } from '../picker/element-source.ts'
+import type { PickerReport } from '../picker/picker.ts'
 import css from './Browser.module.css'
 
 const EMPTY_FRAME = emptyBrowserFrame()
@@ -50,8 +49,8 @@ function useBrowserDraft(url: string | undefined, revision: number): readonly [s
 /** Render provider-neutral navigation state and optional controls. */
 export function BrowserBody(props: BrowserBodyProps): ReactNode {
   const {
-    mount, loadUrl, restore, goBack, goForward, reload, setSandbox, armPicker, disarmPicker,
-    useBrowserState, useStore, useTabInfo, inputActions, t,
+    mount, loadUrl, restore, goBack, goForward, reload, setSandbox, armPicker, disarmPicker, insertElementReference,
+    useBrowserState, useStore, useTabInfo, t,
   } = props
   const { tab } = useTabInfo()
   useEffect(() => tab.actions.bindCommands({ refresh: () => { reload(tab.id) } }), [tab.actions, tab.id, reload])
@@ -83,13 +82,11 @@ export function BrowserBody(props: BrowserBodyProps): ReactNode {
 
   useEffect(() => () => { disarmPicker(tab.id) }, [disarmPicker, tab.id])
 
-  const insertPickerBlock = useCallback((report: Parameters<typeof serializeForPrompt>[0]): void => {
-    const text = `${serializeForPrompt(report)}\n\n`
-    const span = inputActions.captureInsertion()
-    if (!inputActions.insertText(text, span)) {
+  const insertPickerBlock = useCallback((report: PickerReport): void => {
+    if (!insertElementReference(elementReference(report))) {
       setPickerNotice(t('picker.insertFailed'))
     }
-  }, [inputActions, t])
+  }, [insertElementReference, t])
 
   const togglePicker = useCallback((): void => {
     setPickerNotice(undefined)

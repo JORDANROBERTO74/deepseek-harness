@@ -6,6 +6,7 @@ import type { BrowserFrameState } from './BrowserFrame.ts'
 import type { BrowserPage, BrowserPageFactory } from './BrowserPage.ts'
 import { currentBrowserTarget, type BrowserTabState } from './BrowserPersistence.ts'
 import type { PickerArmResult, PickerHandlers } from '../picker/PickerController.ts'
+import type { ElementReference } from '../picker/element-source.ts'
 import type { BrowserStore } from './store.ts'
 import { parseBrowserAddress, type BrowserAddressFailure, type BrowserTarget } from './url.ts'
 
@@ -231,6 +232,12 @@ export interface BrowserInjected {
   armPicker(tabId: TabId, handlers: PickerHandlers): PickerArmResult
   /** @param tabId - owning tab. */
   disarmPicker(tabId: TabId): void
+  /**
+   * Insert one element reference chip into the current Session's composer draft.
+   * @param reference - the element chip's source, ref, label, appearance, and clipboard text.
+   * @returns whether the composer accepted the reference.
+   */
+  insertElementReference(reference: ElementReference): boolean
 }
 
 /**
@@ -238,10 +245,12 @@ export interface BrowserInjected {
  * @param actions - persisted view-state writer.
  * @param createPage - composition-selected provider.
  * @param isTabOpen - authoritative layout membership, independent of mounted bodies and plugin lifetime.
+ * @param insertReference - Session composer insertion; absent when Conversation is not composed.
  * @returns tab callbacks.
  */
 export function createBrowserControllers(actions: BoundActions<BrowserStore>, createPage: BrowserPageFactory,
-  isTabOpen: (tabId: TabId) => boolean): BrowserInjected {
+  isTabOpen: (tabId: TabId) => boolean,
+  insertReference?: (reference: ElementReference) => boolean): BrowserInjected {
   let currentActions = actions
   const controllers = new Map<TabId, {
     readonly signal: AbortSignal
@@ -295,5 +304,6 @@ export function createBrowserControllers(actions: BoundActions<BrowserStore>, cr
     setSandbox: (id, enabled) => { controller(id)?.setSandbox(enabled) },
     armPicker: (id, handlers) => controller(id)?.armPicker(handlers) ?? 'unavailable',
     disarmPicker: (id) => { controller(id)?.disarmPicker() },
+    insertElementReference: reference => insertReference?.(reference) ?? false,
   }
 }

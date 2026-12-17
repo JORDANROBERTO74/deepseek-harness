@@ -18,6 +18,7 @@ import type { BrowserPageFactory } from './browser/BrowserPage.ts'
 import { BROWSER_ID, browserDefinition } from './definition.tsx'
 import { en, ja, es, fr, de, ru, pt, zh } from './locales.ts'
 import { createBrowserStore } from './browser/store.ts'
+import { registerElementSource } from './picker/element-source.ts'
 
 export type { BrowserBodyProps } from './view/BrowserBody.tsx'
 export type { BrowserControllerState, BrowserInjected, BrowserMountRequest } from './browser/BrowserController.ts'
@@ -88,12 +89,27 @@ export function apply(ctx: Context): void {
           return existing
         }
         const controller = createBrowserControllers(actions, factory(sessionId), tabId =>
-          openTabs.getSnapshot().some(tab => tab.sessionId === sessionId && tab.tabId === tabId))
+          openTabs.getSnapshot().some(tab => tab.sessionId === sessionId && tab.tabId === tabId),
+        (reference) => {
+          const binding = scope.get('sessions')?.binding(sessionId)
+          const input = binding === undefined ? undefined : scope.get('conversation')?.input.for(binding.ctx)
+          if (input === undefined || !input.canInsertReferences()) return false
+          const inserted = input.addReferences([{
+            source: reference.source,
+            ref: reference.ref,
+            label: reference.label,
+            ...(reference.appearance === undefined ? {} : { appearance: reference.appearance }),
+            clipboardText: reference.clipboardText,
+          }])
+          if (inserted) input.focus()
+          return inserted
+        })
         controllers.set(sessionId, controller)
         return controller
       },
     }, BrowserBody)), 'ui-sidebar-browser.body')
   }
+  registerElementSource(ctx)
   if (desktop === undefined) installFrames(ctx, () => createIframePage)
   else ctx.inject(['workspaces'], (scope) => {
     installFrames(scope, sessionId => options => createElectronPage(options, desktop,

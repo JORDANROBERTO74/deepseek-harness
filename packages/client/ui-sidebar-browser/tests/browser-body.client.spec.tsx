@@ -43,7 +43,9 @@ function mountBrowser(navigation?: { readonly url?: string },
   if (options.initial !== undefined) store.actions.replace(TAB, options.initial)
   const lifetime = new AbortController()
   lifetimes.add(lifetime)
-  const baseInjected = createBrowserControllers(store.actions, options.createPage ?? createIframePage, () => true)
+  const insertElementReference = vi.fn<BrowserInjected['insertElementReference']>(() => true)
+  const baseInjected = createBrowserControllers(store.actions, options.createPage ?? createIframePage, () => true,
+    reference => insertElementReference(reference))
   const armPicker = vi.fn<BrowserInjected['armPicker']>(options.pickerAvailable === true
     ? (() => 'armed' as const)
     : () => 'unavailable' as const)
@@ -74,22 +76,10 @@ function mountBrowser(navigation?: { readonly url?: string },
   }
   controllers.push(baseInjected)
   const { keyedHooks, ...commands } = injected
-  const inputActions = {
-    captureInsertion: vi.fn(() => ({ draftRev: 0, anchor: 0, focus: 0 })),
-    insertText: vi.fn(() => true),
-    setDraft: vi.fn(),
-    insertQuote: vi.fn(() => true),
-    persistDraft: vi.fn(),
-    addAttachments: vi.fn(() => true),
-    removeAttachment: vi.fn(() => true),
-    pruneAttachments: vi.fn(),
-    submit: vi.fn(),
-  }
   const mocks = { armPicker, disarmPicker }
   const tabActions = { bindCommands: vi.fn<ReturnType<BrowserBodyProps['useTabInfo']>['tab']['actions']['bindCommands']>(() => vi.fn()), openResource: vi.fn(), openTab: vi.fn(), close: vi.fn() }
-  const props: Pick<BrowserBodyProps, 'sessionId' | 'useTabInfo' | 'useStore' | 'actions' | 't' | 'useBrowserState' | 'inputActions'>
+  const props: Pick<BrowserBodyProps, 'sessionId' | 'useTabInfo' | 'useStore' | 'actions' | 't' | 'useBrowserState'>
     & Omit<BrowserInjected, 'keyedHooks'> = {
-      inputActions: inputActions as unknown as BrowserBodyProps['inputActions'],
       sessionId: SESSION,
       useTabInfo: () => ({
         sidebar: { expanded: true, fullscreen: false }, panel: { id: 'pane' as PaneId, isFloating: false },
@@ -114,7 +104,7 @@ function mountBrowser(navigation?: { readonly url?: string },
     }
   const renderBody = () => render(<BrowserBody {...props as BrowserBodyProps} />)
   return {
-    view: renderBody(), remount: renderBody, store, lifetime, injected, tabActions, inputActions, mocks,
+    view: renderBody(), remount: renderBody, store, lifetime, injected, tabActions, insertElementReference, mocks,
   }
 }
 
@@ -142,8 +132,13 @@ describe('BrowserBody', () => {
     expect(mounted.mocks.armPicker).toHaveBeenCalledTimes(1)
     const handlers = mounted.mocks.armPicker.mock.calls[0]![1]
     handlers.onReport({ selector: '#save', tag: 'button', text: 'Save' })
-    expect(mounted.inputActions.insertText).toHaveBeenCalledWith(
-      expect.stringContaining('@elemento-app\nselector: #save\ntag: button\ntext: Save'), expect.anything())
+    expect(mounted.insertElementReference).toHaveBeenCalledWith({
+      source: 'elemento',
+      ref: '@elemento-app\nselector: #save\ntag: button\ntext: Save',
+      label: 'button "Save"',
+      appearance: 'elemento',
+      clipboardText: '@elemento-app\nselector: #save\ntag: button\ntext: Save',
+    })
     expect(mounted.view.getByRole('button', { name: zh['picker.disarm'] }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(mounted.view.getByRole('button', { name: zh['picker.disarm'] }))
     expect(mounted.mocks.disarmPicker).toHaveBeenCalledWith(TAB)
