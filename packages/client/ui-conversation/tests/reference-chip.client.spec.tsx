@@ -31,4 +31,13 @@ describe('ReferenceChip', () => {
     expect(chip).not.toBeNull()
     expect([...(chip?.classList ?? [])].some(name => name.includes('invalid'))).toBe(true)
   })
+
+  it('renders the elemento icon and keeps a details popover anchor', () => {
+    const { container } = render(
+      <ReferenceChip label="button #save" appearance="elemento" invalid={false} details={'@elemento-app\nselector: #save'} />,
+    )
+    expect(container.querySelector('[title]')?.getAttribute('title')).toBe('@elemento-app\nselector: #save')
+    expect(container.querySelector('svg')).not.toBeNull()
+    expect(container.textContent).toContain('button #save')
+  })
 })

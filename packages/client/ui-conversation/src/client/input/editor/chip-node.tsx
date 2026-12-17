@@ -185,11 +185,13 @@ export class ReferenceChipNode extends DecoratorNode<JSX.Element> {
 
   /** React face rendered into the host element by the decorator portal. */
   override decorate(): JSX.Element {
+    const details = this.__appearance === 'elemento' && this.__ref !== this.__label ? this.__ref : undefined
     return (
       <ReferenceChip
         label={this.__label}
         appearance={this.__appearance}
         invalid={this.__invalid}
+        details={details}
       />
     )
   }

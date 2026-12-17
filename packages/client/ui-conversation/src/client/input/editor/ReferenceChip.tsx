@@ -5,7 +5,7 @@
  */
 import clsx from 'clsx'
 import type { ReactNode } from 'react'
-import { ReferenceIconRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { HoverCard, ReferenceIconRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ReferenceIconKind } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import css from './ReferenceChip.module.css'
 import referenceCss from './composer-editor.module.css'
@@ -17,20 +17,32 @@ export interface ReferenceChipProps {
   readonly appearance?: ReferenceIconKind | undefined
   /** Owner-resolution failure styling bit. */
   readonly invalid: boolean
+  /** Optional full text shown in a hover popover when it differs from the label. */
+  readonly details?: string | undefined
 }
 
 /**
  * Render one inline reference chip.
- * @param props - label, optional domain glyph, and the invalid bit.
+ * @param props - label, optional domain glyph, the invalid bit, and optional popover detail.
  * @returns the chip body (icon + truncating label).
  */
-export function ReferenceChip({ label, appearance, invalid }: ReferenceChipProps): ReactNode {
-  return (
-    <span className={clsx(referenceCss.reference, css.chip, appearance === 'file' && !invalid && referenceCss.openable, invalid && css.invalid)} title={label}>
+export function ReferenceChip({ label, appearance, invalid, details }: ReferenceChipProps): ReactNode {
+  const chip = (
+    <span className={clsx(referenceCss.reference, css.chip, appearance === 'file' && !invalid && referenceCss.openable, invalid && css.invalid)} title={details ?? label}>
       {appearance === undefined
         ? <span className={css.marker} aria-hidden>@</span>
         : <ReferenceIconRegular kind={appearance} size={14} className={css.icon} />}
       <span className={css.label}>{label}</span>
     </span>
+  )
+  if (details === undefined) return chip
+  return (
+    <HoverCard
+      inline
+      fitContent
+      openDelayMs={300}
+      anchor={chip}
+      content={<pre className={css.details}>{details}</pre>}
+    />
   )
 }

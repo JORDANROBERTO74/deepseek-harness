@@ -2,11 +2,11 @@ import type { ReactNode } from 'react'
 import { ICON_MEDIUM_STROKE, ICON_REGULAR_STROKE } from './icons/index.tsx'
 import type { IconProps } from './icons/props.ts'
 import {
-  BrowseOutlineArtwork, ChatLinesOutlineArtwork, FolderCloseArtwork,
+  BrowseOutlineArtwork, ChatLinesOutlineArtwork, FolderCloseArtwork, PointerOutlineArtwork,
 } from './icons/shared-artwork.tsx'
 
 /** Reference domains with distinct composer and transcript glyphs. */
-export type ReferenceIconKind = 'session' | 'file' | 'folder'
+export type ReferenceIconKind = 'session' | 'file' | 'folder' | 'elemento'
 
 /** Props shared by inline reference glyphs. */
 export interface ReferenceIconProps extends IconProps {
@@ -27,6 +27,7 @@ function ReferenceIconArtwork({ kind, size = 16, className, strokeWidth }: Weigh
     case 'session': return <ChatLinesOutlineArtwork size={size} className={className} strokeWidth={strokeWidth} />
     case 'file': return <BrowseOutlineArtwork size={size} className={className} strokeWidth={strokeWidth} />
     case 'folder': return <FolderCloseArtwork size={size} className={className} strokeWidth={strokeWidth} />
+    case 'elemento': return <PointerOutlineArtwork size={size} className={className} strokeWidth={strokeWidth} />
   }
 }
 

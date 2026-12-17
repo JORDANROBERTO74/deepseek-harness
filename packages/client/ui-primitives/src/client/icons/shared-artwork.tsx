@@ -19,6 +19,17 @@ export const ChatLinesOutlineArtwork = ({ size = 16, className, strokeWidth }: W
 )
 
 /**
+ * Render desktop pointer arrowhead geometry for element reference icons; it matches the `cursor-outline` product glyph.
+ * @param props - Size, optional CSS class, and inherited stroke width.
+ * @returns The decorative SVG artwork.
+ */
+export const PointerOutlineArtwork = ({ size = 16, className, strokeWidth }: WeightedArtworkProps) => (
+  <svg width={size} height={size} className={className} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" strokeWidth={strokeWidth}>
+    <path vectorEffect="non-scaling-stroke" d="M3.385 3.66A0.6 0.6 0 0 1 4.16 2.885L13.344 6.417A0.5 0.5 0 0 1 13.333 7.354L9.7 8.657A0.9 0.9 0 0 0 9.157 9.2L7.854 12.833A0.5 0.5 0 0 1 6.917 12.844Z" stroke="currentColor" />
+  </svg>
+)
+
+/**
  * Render globe geometry for link icons; it matches the `globe-outline` product glyph.
  * @param props - Size, optional CSS class, and inherited stroke width.
  * @returns The decorative SVG artwork.
